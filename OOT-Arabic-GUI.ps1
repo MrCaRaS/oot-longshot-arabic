@@ -299,6 +299,7 @@ $Strings = @{
         </Style>
     </Window.Resources>
 
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <Grid Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -440,9 +441,10 @@ $Strings = @{
                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                      FontFamily="Consolas" FontSize="11.5" FlowDirection="LeftToRight"
                      Background="#0B0F0E" Foreground="#D6E2DE" BorderThickness="0"
-                     VerticalContentAlignment="Top" MinHeight="90"/>
+                     VerticalContentAlignment="Top" MinHeight="90" MaxHeight="180"/>
         </Expander>
     </Grid>
+    </ScrollViewer>
 </Window>
 '@
 
