@@ -1,0 +1,146 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="مثبّت تعريب أوكارينا أوف تايم" Language="ar-SA" FlowDirection="RightToLeft"
+        Width="740" Height="740" MinWidth="540" MinHeight="520"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14"
+        Background="#101B19" Foreground="#F4F4E9" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#263B35"/>
+      <Setter Property="Foreground" Value="#EEF1E8"/>
+      <Setter Property="BorderBrush" Value="#586B61"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="16,8"/>
+      <Setter Property="MinHeight" Value="38"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Surface" CornerRadius="6" Padding="{TemplateBinding Padding}"
+                    Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".86"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="White"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".72"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value=".45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Panel" TargetType="Border">
+      <Setter Property="Padding" Value="16,13"/>
+      <Setter Property="Margin" Value="0,0,0,10"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Background" Value="#192A25"/>
+      <Setter Property="BorderBrush" Value="#35473F"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="17"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+    </Style>
+  </Window.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="22,18">
+      <!-- Header -->
+      <Grid Margin="0,0,0,14">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0">
+          <TextBlock x:Name="TitleBlock" Text="تعريب أوكارينا أوف تايم" FontSize="26" FontWeight="Bold" Foreground="#EACB84"/>
+          <TextBlock x:Name="SubtitleBlock" Text="تعريب هشام لنسخة Longshot على ويندوز • تحديث اللعبة 1.1.1" Foreground="#BCCAC1" Margin="0,2,0,0" FontSize="13"/>
+        </StackPanel>
+        <Button x:Name="LangToggle" Grid.Column="1" Content="English" VerticalAlignment="Center"
+                Background="#192A25" BorderBrush="#EACB84" Foreground="#EACB84" MinHeight="34" Padding="14,5"/>
+      </Grid>
+
+      <!-- Step 1: Select Build -->
+      <Border Style="{StaticResource Panel}">
+        <StackPanel>
+          <Grid Margin="0,0,0,4">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="Step1Title" Grid.Column="0" Style="{StaticResource SectionTitle}" Text="١. نسخة اللعبة"/>
+            <Border x:Name="BuildBadge" Grid.Column="1" Background="#24352F" CornerRadius="4" Padding="8,2" VerticalAlignment="Center">
+              <TextBlock x:Name="BuildBadgeText" Text="غير محدد" FontSize="11.5" Foreground="#BCCAC1" FontWeight="SemiBold"/>
+            </Border>
+          </Grid>
+          <TextBlock x:Name="Step1Desc" Text="أغلق اللعبة. يكتشف المثبّت نسختك تلقائياً، أو اضغط لاختيار longshot.exe يدوياً." Foreground="#D5E0D8" FontSize="13"/>
+          <Grid Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Name="Browse" Content="اختيار ملف اللعبة"/>
+            <Border Grid.Column="1" Background="#101B19" CornerRadius="5" Margin="9,0,0,0" Padding="9,4" BorderBrush="#2A3C35" BorderThickness="1">
+              <TextBox x:Name="PathBox" FlowDirection="LeftToRight" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                       Foreground="#DFE9E0" FontSize="12" VerticalContentAlignment="Center"
+                       AutomationProperties.Name="مسار نسخة اللعبة المحددة"/>
+            </Border>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Step 2: Actions -->
+      <Border Style="{StaticResource Panel}">
+        <StackPanel>
+          <TextBlock x:Name="Step2Title" Style="{StaticResource SectionTitle}" Text="٢. التثبيت والفحص"/>
+          <TextBlock x:Name="Step2Desc" Text="تشمل الحزمة النصوص والخطوط والواجهة وتصحيح اتجاه الكتابة، وتضبط en-US وتفعّل Arabic_OoT تلقائياً." Foreground="#D5E0D8" FontSize="13"/>
+          <WrapPanel Margin="0,10,0,0">
+            <Button x:Name="Install" Content="تثبيت التعريب" FontWeight="Bold" Foreground="#19221A" BorderBrush="#DCBD76" Background="#EACB84" IsEnabled="False"/>
+            <Button x:Name="Verify" Content="فحص التعريب" Margin="8,0,0,0" IsEnabled="False"/>
+            <Button x:Name="Uninstall" Content="إزالة التعريب" Margin="8,0,0,0" Background="#251B1B" BorderBrush="#F85149" Foreground="#F85149" IsEnabled="False"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Prominent Step 2 Rebuild Card (Auto-shown when status == 2) -->
+      <Border x:Name="RebuildPanel" Visibility="Collapsed" Padding="16,13" Margin="0,0,0,10" CornerRadius="8"
+              Background="#292112" BorderBrush="#F0B429" BorderThickness="1.5">
+        <StackPanel>
+          <TextBlock x:Name="RebuildTitle" Text="الخطوة الأخيرة: إعادة البناء (Rebuild)" FontSize="17" FontWeight="Bold" Foreground="#F0B429" Margin="0,0,0,4"/>
+          <TextBlock x:Name="RebuildWarn" Text="تحذير: إذا شغّلت اللعبة قبل الضغط على Rebuild، ستظهر الحروف العربية مقلوبة ومنفصلة (ةعباتم)!"
+                     Foreground="#FF8B80" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6"/>
+          <TextBlock x:Name="RebuildStepsText" Text="١. اضغط «فتح Longshot Launcher» بالأسفل.&#x0a;٢. اختر نسختك واضغط Rebuild مرة واحدة فقط."
+                     Foreground="#F4F4E9" FontSize="13.5" LineHeight="21"/>
+          <WrapPanel Margin="0,10,0,0">
+            <Button x:Name="OpenLauncher" Content="فتح Longshot Launcher" Background="#EACB84" Foreground="#19221A" BorderBrush="#DCBD76" FontWeight="Bold"/>
+            <TextBlock x:Name="WatcherBadge" Text="بانتظار اكتمال البناء تلقائياً..." Foreground="#F0B429" FontSize="12.5"
+                       VerticalAlignment="Center" Margin="12,0,0,0"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Live Status Card -->
+      <Border Style="{StaticResource Panel}" Background="#15231F">
+        <StackPanel>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="State" Grid.Column="0" Style="{StaticResource SectionTitle}" Foreground="#EACB84" Text="بانتظار اختيار اللعبة"/>
+            <Button x:Name="PlayGame" Grid.Column="1" Content="تشغيل اللعبة" Visibility="Collapsed"
+                    Background="#2EA043" BorderBrush="#3FB950" Foreground="#FFFFFF" FontWeight="Bold" MinHeight="34" Padding="16,5"/>
+          </Grid>
+          <TextBlock x:Name="Detail" Text="اضغط «اختيار ملف اللعبة» للبدء. إذا سبق أن ثبّتَّ التعريب، يمكنك فحصه مباشرة." Foreground="#E2EAE3" FontSize="13.5"/>
+          <ProgressBar x:Name="Progress" Height="7" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,10,0,0"
+                       Foreground="#DFBE75" Background="#2C3C34" BorderThickness="0" AutomationProperties.Name="تقدّم العملية"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

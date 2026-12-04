@@ -330,6 +330,81 @@ $pchtxtOut = Join-Path $exefsDir 'arabic_rtl.pchtxt'
 $patchStats = [LongshotNsoDiffer]::GeneratePchtxt($baseMain, $modMain, $pchtxtOut)
 Write-Host "  OK  exefs\arabic_rtl.pchtxt ($patchStats)" -ForegroundColor Green
 
+# Auto-enable local/Arabic_OoT in mods.json / longshot_mods.txt if currently disabled
+function Enable-ArabicModInLists {
+    param([string]$BuildPath)
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if (-not [string]::IsNullOrWhiteSpace($env:HOS_OPTIONS_FILE)) {
+        $candidates.Add((Join-Path (Split-Path -Parent ([System.IO.Path]::GetFullPath($env:HOS_OPTIONS_FILE))) 'mods.json'))
+    } else {
+        $cur = $BuildPath
+        for ($i = 0; $i -lt 7; $i++) {
+            if ([string]::IsNullOrWhiteSpace($cur)) { break }
+            if ((Test-Path -LiteralPath (Join-Path $cur 'builds.json') -PathType Leaf) -and
+                (Test-Path -LiteralPath (Join-Path $cur 'toolchains') -PathType Container)) {
+                $candidates.Add((Join-Path $cur 'user\mods.json'))
+                break
+            }
+            $parent = Split-Path -Parent $cur
+            if ($parent -eq $cur) { break }
+            $cur = $parent
+        }
+        $noteFile = Join-Path $BuildPath 'modcache\mods_json.txt'
+        if (Test-Path -LiteralPath $noteFile -PathType Leaf) {
+            $noted = (Get-Content -LiteralPath $noteFile -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -First 1)
+            if (-not [string]::IsNullOrWhiteSpace($noted) -and [System.IO.Path]::IsPathRooted($noted.Trim())) {
+                $candidates.Add($noted.Trim())
+            }
+        }
+        $candidates.Add((Join-Path $BuildPath 'mods.json'))
+    }
+
+    $seen = @{}
+    foreach ($listPath in $candidates) {
+        if ([string]::IsNullOrWhiteSpace($listPath)) { continue }
+        $norm = $listPath.ToLowerInvariant()
+        if ($seen.ContainsKey($norm)) { continue }
+        $seen[$norm] = $true
+        if (-not (Test-Path -LiteralPath $listPath -PathType Leaf)) { continue }
+        try {
+            $obj = Get-Content -LiteralPath $listPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($null -ne $obj -and $null -ne $obj.mods) {
+                $changed = $false
+                foreach ($m in $obj.mods) {
+                    if ($m.id -eq 'local/Arabic_OoT' -and $m.enabled -eq $false) {
+                        $m.enabled = $true
+                        $changed = $true
+                    }
+                }
+                if ($changed) {
+                    $jsonOut = $obj | ConvertTo-Json -Depth 10
+                    [System.IO.File]::WriteAllText($listPath, $jsonOut, (New-Object System.Text.UTF8Encoding($false)))
+                    Write-Host "  OK  Auto-enabled local/Arabic_OoT in $listPath" -ForegroundColor Green
+                }
+            }
+        } catch { }
+    }
+
+    $oldList = Join-Path $BuildPath 'longshot_mods.txt'
+    if ([string]::IsNullOrWhiteSpace($env:HOS_OPTIONS_FILE) -and (Test-Path -LiteralPath $oldList -PathType Leaf)) {
+        try {
+            $lines = @(Get-Content -LiteralPath $oldList -Encoding UTF8)
+            $changed = $false
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+                if ($lines[$i] -eq 'off Arabic_OoT') {
+                    $lines[$i] = 'on Arabic_OoT'
+                    $changed = $true
+                }
+            }
+            if ($changed) {
+                [System.IO.File]::WriteAllLines($oldList, $lines, (New-Object System.Text.UTF8Encoding($false)))
+                Write-Host "  OK  Auto-enabled Arabic_OoT in $oldList" -ForegroundColor Green
+            }
+        } catch { }
+    }
+}
+Enable-ArabicModInLists -BuildPath $LongshotBuild
+
 Write-Host "`n============================================================" -ForegroundColor Cyan
 Write-Host "Installation complete! ($romfsCount RomFS files + ExeFS RTL patch)" -ForegroundColor Green
 Write-Host "IMPORTANT NEXT STEP:" -ForegroundColor Yellow

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = 'v1.0.0'
+    [string]$Version = 'v1.1.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,6 +17,7 @@ $distributableFiles = @(
     'Uninstall.bat',
     'Uninstall-Arabic-Longshot.ps1',
     'README.md',
+    'README.ar.md',
     'LICENSE',
     'CHANGELOG.md',
     'tools\extract_rtl_pchtxt.py'

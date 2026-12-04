@@ -133,6 +133,86 @@ function Find-LongshotLauncherExe {
     return $null
 }
 
+function Find-GameExe {
+    param([string]$BuildPath)
+    if ([string]::IsNullOrWhiteSpace($BuildPath)) { return $null }
+    $binExe = Join-Path $BuildPath 'bin\longshot.exe'
+    if (Test-Path -LiteralPath $binExe -PathType Leaf) { return $binExe }
+    $rootExe = Join-Path $BuildPath 'longshot.exe'
+    if (Test-Path -LiteralPath $rootExe -PathType Leaf) { return $rootExe }
+    return $null
+}
+
+function Get-Fnv32Hex {
+    param([string]$FilePath)
+    if (-not ('LongshotFnvHelper' -as [type])) {
+        Add-Type -TypeDefinition @"
+using System.IO;
+public static class LongshotFnvHelper {
+    public static string Fnv32Hex(string path) {
+        byte[] bytes = File.ReadAllBytes(path);
+        uint h = 0x811C9DC5u;
+        unchecked {
+            foreach (byte b in bytes) h = (h ^ b) * 0x01000193u;
+        }
+        return h.ToString("x8");
+    }
+}
+"@
+    }
+    return [LongshotFnvHelper]::Fnv32Hex($FilePath)
+}
+
+function Test-ArabicModDisabled {
+    param([string]$BuildPath)
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if (-not [string]::IsNullOrWhiteSpace($env:HOS_OPTIONS_FILE)) {
+        $candidates.Add((Join-Path (Split-Path -Parent ([System.IO.Path]::GetFullPath($env:HOS_OPTIONS_FILE))) 'mods.json'))
+    } else {
+        $cur = $BuildPath
+        for ($i = 0; $i -lt 7; $i++) {
+            if ([string]::IsNullOrWhiteSpace($cur)) { break }
+            if ((Test-Path -LiteralPath (Join-Path $cur 'builds.json') -PathType Leaf) -and
+                (Test-Path -LiteralPath (Join-Path $cur 'toolchains') -PathType Container)) {
+                $candidates.Add((Join-Path $cur 'user\mods.json'))
+                break
+            }
+            $parent = Split-Path -Parent $cur
+            if ($parent -eq $cur) { break }
+            $cur = $parent
+        }
+        $noteFile = Join-Path $BuildPath 'modcache\mods_json.txt'
+        if (Test-Path -LiteralPath $noteFile -PathType Leaf) {
+            $noted = (Get-Content -LiteralPath $noteFile -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -First 1)
+            if (-not [string]::IsNullOrWhiteSpace($noted) -and [System.IO.Path]::IsPathRooted($noted.Trim())) {
+                $candidates.Add($noted.Trim())
+            }
+        }
+        $candidates.Add((Join-Path $BuildPath 'mods.json'))
+    }
+    foreach ($listPath in $candidates) {
+        if (-not [string]::IsNullOrWhiteSpace($listPath) -and (Test-Path -LiteralPath $listPath -PathType Leaf)) {
+            try {
+                $obj = Get-Content -LiteralPath $listPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ($null -ne $obj -and $null -ne $obj.mods) {
+                    foreach ($m in $obj.mods) {
+                        if ($m.id -eq 'local/Arabic_OoT') { return ($m.enabled -eq $false) }
+                    }
+                }
+            } catch { }
+            return $false
+        }
+    }
+    $oldList = Join-Path $BuildPath 'longshot_mods.txt'
+    if ([string]::IsNullOrWhiteSpace($env:HOS_OPTIONS_FILE) -and (Test-Path -LiteralPath $oldList -PathType Leaf)) {
+        $first = Get-Content -LiteralPath $oldList -Encoding UTF8 -ErrorAction SilentlyContinue |
+            Where-Object { $_ -eq 'off Arabic_OoT' -or $_ -eq 'on Arabic_OoT' } |
+            Select-Object -First 1
+        return ($first -eq 'off Arabic_OoT')
+    }
+    return $false
+}
+
 function Get-LanguageFileStatus {
     param([string]$BuildPath)
     $result = @{ Exists = $false; ActiveLang = ''; NeedsEnUs = $false; FilePath = '' }
@@ -190,7 +270,12 @@ $Strings = @{
         StatusHeader     = 'الحالة والفحص المسبق'
         ModNotInstalled  = 'التعريب غير مثبّت حالياً'
         ModNeedsRebuild  = 'التعريب مثبّت — يلزم الضغط على Rebuild مرة واحدة في Longshot Launcher'
-        ModActive        = 'التعريب مثبّت وباتش RTL مفعّل بنجاح'
+        ModActive        = 'RTL مفعّل — التعريب جاهز للعب!'
+        RebuildTitle     = 'الخطوة الأخيرة: إعادة البناء (Rebuild)'
+        RebuildWarn      = 'تحذير: إذا شغّلت اللعبة قبل الضغط على Rebuild، ستظهر الحروف العربية مقلوبة ومنفصلة (ةعباتم)!'
+        RebuildSteps     = '١. اضغط «فتح Longshot Launcher» بالأسفل، ثم اختر نسختك واضغط Rebuild مرة واحدة.'
+        WatcherBadge     = 'بانتظار اكتمال البناء تلقائياً...'
+        BtnPlayGame      = 'تشغيل اللعبة'
         GameRunning      = 'تنبيه: اللعبة (longshot.exe) تعمل حالياً — يُفضّل إغلاقها قبل التثبيت أو إعادة البناء'
         GameNotRunning   = 'اللعبة مغلقة وجاهزة للتعديل'
         LangWarnFormat   = 'لغة اللعبة الحالية في language.txt هي "{0}" وليست "en-US"'
@@ -226,7 +311,12 @@ $Strings = @{
         StatusHeader     = 'Live Status & Pre-Flight Checks'
         ModNotInstalled  = 'Arabic mod is not installed'
         ModNeedsRebuild  = 'Installed — Rebuild needed once in Longshot Launcher to apply RTL'
-        ModActive        = 'Installed & RTL ExeFS patch active in the game build'
+        ModActive        = 'RTL Active — Ready to Play!'
+        RebuildTitle     = 'Final Step: Rebuild Required'
+        RebuildWarn      = 'Warning: If you launch before Rebuild, Arabic letters will appear reversed (ةعباتم)!'
+        RebuildSteps     = '1. Click "Open Longshot Launcher" below, select your build, and click Rebuild once.'
+        WatcherBadge     = 'Watching for Rebuild completion...'
+        BtnPlayGame      = 'Play Game'
         GameRunning      = 'Warning: longshot.exe is currently running — close it before installing or rebuilding'
         GameNotRunning   = 'Game process is closed and ready'
         LangWarnFormat   = 'Current language.txt is "{0}" instead of "en-US"'
@@ -392,6 +482,17 @@ $Strings = @{
                     <TextBlock x:Name="TxtLanguageWarn" Text="" Foreground="#F0B429" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,4"/>
                     <CheckBox x:Name="ChkSetEnUs" IsChecked="True" Foreground="#EDF2F0" Content="Auto-set language.txt to en-US"/>
                 </StackPanel>
+
+                <!-- Prominent Step 2 Rebuild Warning Banner (auto-shown when Rebuild is pending) -->
+                <Border x:Name="PanelRebuildWarning" Visibility="Collapsed" Margin="0,10,0,0" Padding="12" CornerRadius="6"
+                        Background="#292112" BorderBrush="#F0B429" BorderThickness="1.5">
+                    <StackPanel>
+                        <TextBlock x:Name="TxtRebuildTitle" Text="Rebuild Required" Foreground="#F0B429" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,3"/>
+                        <TextBlock x:Name="TxtRebuildWarn" Text="Warning" Foreground="#FF8B80" FontWeight="SemiBold" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="TxtRebuildSteps" Text="Steps" Foreground="#EDF2F0" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="TxtWatcherBadge" Text="Watching..." Foreground="#F0B429" FontSize="11.5" FontStyle="Italic"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Border>
 
@@ -422,6 +523,8 @@ $Strings = @{
                         Foreground="#F85149" Padding="12,10"/>
                 <Button x:Name="BtnOpenLauncher" Grid.Column="4" Content="Open Launcher" Padding="14,10"/>
             </Grid>
+            <Button x:Name="BtnPlayGame" Content="Play Game" Visibility="Collapsed" Margin="0,0,0,10"
+                    Background="#2EA043" BorderBrush="#3FB950" Foreground="#FFFFFF" FontSize="14" FontWeight="Bold" Padding="16,10"/>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -458,8 +561,9 @@ $controlNames = @(
     'TxtPatchLabel', 'BadgePatchStatus', 'TxtPatchStatus', 'TxtPatchPath', 'BtnBrowsePatch',
     'TxtStatusHeader', 'DotModState', 'TxtModState', 'DotProcessState', 'TxtProcessState',
     'PanelLanguageWarning', 'TxtLanguageWarn', 'ChkSetEnUs',
+    'PanelRebuildWarning', 'TxtRebuildTitle', 'TxtRebuildWarn', 'TxtRebuildSteps', 'TxtWatcherBadge',
     'TxtGuideHeader', 'TxtStep1', 'TxtStep2', 'TxtStep3', 'TxtNupTip',
-    'BtnInstall', 'BtnUninstall', 'BtnOpenLauncher',
+    'BtnInstall', 'BtnUninstall', 'BtnOpenLauncher', 'BtnPlayGame',
     'ProgBar', 'TxtOpStatus', 'ExpDetails', 'TxtLog'
 )
 $UI = @{}
@@ -474,6 +578,9 @@ foreach ($name in $controlNames) {
 $script:CurrentLang = 'ar'
 $script:IsBusy = $false
 $script:LauncherExe = $null
+$script:GameExe = $null
+$script:RebuildTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:RebuildTimer.Interval = [TimeSpan]::FromSeconds(2)
 
 function Set-BadgeStyle {
     param($Border, $TextBlock, [string]$Text, [string]$BgHex, [string]$FgHex)
@@ -516,6 +623,11 @@ function Apply-Language {
     $UI.BtnInstall.Content        = $t.BtnInstall
     $UI.BtnUninstall.Content      = $t.BtnUninstall
     $UI.BtnOpenLauncher.Content   = $t.BtnOpenLauncher
+    $UI.BtnPlayGame.Content       = $t.BtnPlayGame
+    $UI.TxtRebuildTitle.Text      = $t.RebuildTitle
+    $UI.TxtRebuildWarn.Text       = $t.RebuildWarn
+    $UI.TxtRebuildSteps.Text      = $t.RebuildSteps
+    $UI.TxtWatcherBadge.Text      = $t.WatcherBadge
     $UI.ExpDetails.Header         = $t.DetailsHeader
     if (-not $script:IsBusy) {
         $UI.TxtOpStatus.Text = $t.ReadyStatus
@@ -560,22 +672,39 @@ function Update-LiveState {
         $modDir    = Join-Path $buildPath 'mods\Arabic_OoT'
         $pchtxt    = Join-Path $modDir 'exefs\arabic_rtl.pchtxt'
         $patchesTx = Join-Path $buildPath 'exefs_patches.txt'
+        $script:LauncherExe = Find-LongshotLauncherExe $buildPath
+        $script:GameExe     = Find-GameExe $buildPath
+        $UI.BtnOpenLauncher.IsEnabled = ($null -ne $script:LauncherExe)
 
         if (-not (Test-Path -LiteralPath $modDir -PathType Container)) {
+            $script:RebuildTimer.Stop()
             Set-DotColor $UI.DotModState '#9FB0AA'
             $UI.TxtModState.Text = $t.ModNotInstalled
-        } elseif ((Test-Path -LiteralPath $pchtxt -PathType Leaf) -and (Test-Path -LiteralPath $patchesTx -PathType Leaf)) {
+            $UI.PanelRebuildWarning.Visibility = [System.Windows.Visibility]::Collapsed
+            $UI.BtnPlayGame.Visibility = [System.Windows.Visibility]::Collapsed
+        } elseif ((Test-Path -LiteralPath $pchtxt -PathType Leaf) -and (Test-Path -LiteralPath $patchesTx -PathType Leaf) -and -not (Test-ArabicModDisabled $buildPath)) {
+            $fnv = Get-Fnv32Hex $pchtxt
             $ptContent = Get-Content -LiteralPath $patchesTx -Raw -ErrorAction SilentlyContinue
-            if ($ptContent -match 'Arabic_OoT(?:/exefs/|\t)arabic_rtl\.pchtxt\s+[0-9a-fA-F]+\s+code') {
+            $pattern = '(?m)^Arabic_OoT\tarabic_rtl\.pchtxt\t' + [regex]::Escape($fnv) + '\tcode(?:\t|$)'
+            if ($ptContent -match $pattern) {
+                $script:RebuildTimer.Stop()
                 Set-DotColor $UI.DotModState '#3FB950'
                 $UI.TxtModState.Text = $t.ModActive
+                $UI.PanelRebuildWarning.Visibility = [System.Windows.Visibility]::Collapsed
+                $UI.BtnPlayGame.Visibility = if ($script:GameExe) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
             } else {
                 Set-DotColor $UI.DotModState '#F0B429'
                 $UI.TxtModState.Text = $t.ModNeedsRebuild
+                $UI.PanelRebuildWarning.Visibility = [System.Windows.Visibility]::Visible
+                $UI.BtnPlayGame.Visibility = [System.Windows.Visibility]::Collapsed
+                if (-not $script:RebuildTimer.IsEnabled -and -not $DryRunTest) { $script:RebuildTimer.Start() }
             }
         } else {
             Set-DotColor $UI.DotModState '#F0B429'
             $UI.TxtModState.Text = $t.ModNeedsRebuild
+            $UI.PanelRebuildWarning.Visibility = [System.Windows.Visibility]::Visible
+            $UI.BtnPlayGame.Visibility = [System.Windows.Visibility]::Collapsed
+            if (-not $script:RebuildTimer.IsEnabled -and -not $DryRunTest) { $script:RebuildTimer.Start() }
         }
 
         $langInfo = Get-LanguageFileStatus $buildPath
@@ -585,14 +714,15 @@ function Update-LiveState {
         } else {
             $UI.PanelLanguageWarning.Visibility = [System.Windows.Visibility]::Collapsed
         }
-
-        $script:LauncherExe = Find-LongshotLauncherExe $buildPath
-        $UI.BtnOpenLauncher.IsEnabled = ($null -ne $script:LauncherExe)
     } else {
+        $script:RebuildTimer.Stop()
         Set-DotColor $UI.DotModState '#9FB0AA'
         $UI.TxtModState.Text = $t.ModNotInstalled
         $UI.PanelLanguageWarning.Visibility = [System.Windows.Visibility]::Collapsed
+        $UI.PanelRebuildWarning.Visibility = [System.Windows.Visibility]::Collapsed
+        $UI.BtnPlayGame.Visibility = [System.Windows.Visibility]::Collapsed
         $script:LauncherExe = $null
+        $script:GameExe = $null
         $UI.BtnOpenLauncher.IsEnabled = $false
     }
 
@@ -741,6 +871,20 @@ $UI.BtnOpenLauncher.Add_Click({
     if ($script:LauncherExe -and (Test-Path -LiteralPath $script:LauncherExe -PathType Leaf)) {
         Start-Process -FilePath $script:LauncherExe
     }
+})
+
+$UI.BtnPlayGame.Add_Click({
+    if ($script:GameExe -and (Test-Path -LiteralPath $script:GameExe -PathType Leaf)) {
+        Start-Process -FilePath $script:GameExe -WorkingDirectory (Split-Path -Parent $script:GameExe)
+    }
+})
+
+$script:RebuildTimer.Add_Tick({
+    if (-not $script:IsBusy) { Update-LiveState }
+})
+
+$Window.Add_Closing({
+    $script:RebuildTimer.Stop()
 })
 
 # --- Initial Populate ---

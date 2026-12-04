@@ -2,6 +2,10 @@
 *.nup
 *.bak
 *.bak_*
+*.exe
+*.dll
+*.delta
+*.partial
 main
 dist/
 *.zip
