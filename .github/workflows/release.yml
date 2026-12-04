@@ -1,0 +1,55 @@
+name: Release installer
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check Windows PowerShell syntax and GUI encoding
+        run: |
+          foreach ($file in Get-ChildItem -LiteralPath . -Recurse -Filter '*.ps1' -File) {
+            $tokens = $null
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
+            if ($errors.Count) { throw ($errors -join [Environment]::NewLine) }
+          }
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath 'OOT-Arabic-GUI.ps1').Path)
+          if ([BitConverter]::ToString($bytes, 0, 3) -ne 'EF-BB-BF') { throw 'GUI is missing its UTF-8 BOM.' }
+
+      - name: Exercise the bilingual WPF installer
+        run: |
+          $result = powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File .\OOT-Arabic-GUI.ps1 -DryRunTest
+          $result | Write-Output
+          if ($LASTEXITCODE -ne 0 -or -not ($result -match '^DRY_RUN_OK: .*ArabicPresent=True, FlowDir=RightToLeft,')) {
+            throw 'The GUI dry run failed.'
+          }
+
+      - name: Package the installer and write its checksum
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^v[0-9A-Za-z][0-9A-Za-z._-]*$') { throw 'Invalid release filename.' }
+          .\tools\Build-ReleaseZip.ps1 -Version $tag
+          $zip = Get-Item -LiteralPath "dist\OOT-Longshot-Arabic-$tag.zip"
+          $hash = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "$($zip.FullName).sha256" -Encoding Ascii -Value "$hash  $($zip.Name)"
+
+      - name: Publish the tagged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $zip = "dist\OOT-Longshot-Arabic-$tag.zip"
+          gh release create $tag $zip "$zip.sha256" --verify-tag --repo $env:GITHUB_REPOSITORY --title $tag --generate-notes

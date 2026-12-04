@@ -1,0 +1,8 @@
+*.zs
+*.nup
+*.bak
+*.bak_*
+main
+dist/
+*.zip
+*.log
